@@ -1,0 +1,667 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CW 《风声》密信全息矩阵终端 v6.9</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+        body {
+            background-color: #0d1117; 
+            color: #ffffff; 
+            font-family: 'Courier New', Courier, monospace;
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: space-between;
+            padding: 15px;
+        }
+
+        /* 顶部标题 */
+        header {
+            text-align: center;
+            margin-top: 2px;
+            text-shadow: 0 0 5px rgba(255, 255, 255, 0.4);
+        }
+        header h1 {
+            font-size: 1.2rem; 
+            letter-spacing: 4px;
+            font-weight: 400;
+        }
+        header p {
+            font-size: 0.7rem;
+            color: #8b949e;
+            margin-top: 2px;
+        }
+
+        /* 核心画布区域容器 */
+        .matrix-container {
+            position: relative;
+            width: 100%;
+            max-width: 620px; 
+            height: 58vh;     
+            border: 1px solid #30363d;
+            background: #070a0e; 
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        /* 全局 Canvas */
+        #radarCanvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+
+        /* 8个解码模块的总体并排容器 */
+        .modules-wrapper {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            justify-content: space-around; 
+            padding: 0 10px;
+            z-index: 2; 
+        }
+
+        /* 单个独立解码模块的物理骨架 */
+        .decoder-module {
+            position: relative;
+            width: 11%; 
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* 单个模块内部的数字接收目标区 */
+        .target-zone {
+            position: absolute;
+            top: 42%; 
+            left: 0;
+            width: 100%;
+            height: 20px; 
+            border-top: 1px dashed rgba(255, 255, 255, 0.12);
+            border-bottom: 1px dashed rgba(255, 255, 255, 0.12);
+            background: rgba(13, 17, 23, 0.5); 
+            display: flex;
+            justify-content: space-between; 
+            gap: 1px; 
+            align-items: center;
+            transition: border-color 0.4s, background 0.4s;
+        }
+
+        .target-zone.clean-mode {
+            border-top-color: transparent;
+            border-bottom-color: transparent;
+            background: transparent;
+        }
+
+        /* 极度微缩的单数字盒子 */
+        .number-box {
+            position: relative;
+            flex: 1;
+            height: 14px; 
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            background: rgba(13, 17, 23, 0.95);
+            border-radius: 1px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        /* 微缩盒子内数字文本 */
+        .box-text {
+            font-size: 0.55rem; 
+            font-weight: bold;
+            color: #222222; 
+            transform: scale(0.85);
+            transition: all 0.4s;
+        }
+
+        .number-box.active .box-text {
+            color: #ffffff;
+        }
+
+        .number-box.calibrated {
+            background: #ffffff;
+            border-color: #ffffff;
+        }
+        .number-box.calibrated .box-text {
+            color: #000000;
+        }
+
+        .number-box.vanished {
+            background: transparent !important;
+            border-color: transparent !important;
+            box-shadow: none !important;
+        }
+        .number-box.vanished .box-text {
+            color: #ffffff !important;
+        }
+
+        /* 右上角超微型“+1”浮空标签 */
+        .plus-one-badge {
+            position: absolute;
+            top: -9px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 0.45rem;
+            font-weight: bold;
+            color: #ffffff; 
+            text-shadow: 0 0 2px rgba(255, 255, 255, 0.6);
+            opacity: 0;
+            pointer-events: none;
+            z-index: 10;
+        }
+
+        .plus-one-badge.animate {
+            animation: floatUpFade 0.6s forwards ease-out;
+        }
+
+        @keyframes floatUpFade {
+            0% { opacity: 0; transform: translate(-50%, 2px) scale(0.7); }
+            30% { opacity: 1; transform: translate(-50%, -2px) scale(1); }
+            100% { opacity: 0; transform: translate(-50%, -10px) scale(0.7); }
+        }
+
+        /* 底部互动解密面板 */
+        .control-panel {
+            width: 100%;
+            max-width: 620px;
+            background: #161b22;
+            border: 1px solid #30363d;
+            border-radius: 8px;
+            padding: 12px;
+            margin-bottom: 2px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.4);
+        }
+
+        .result-display {
+            background: #0d1117;
+            border: 1px solid #21262d;
+            padding: 10px;
+            border-radius: 4px;
+            min-height: 65px; 
+            margin-bottom: 10px;
+            font-size: 0.85rem;
+            line-height: 1.5;
+        }
+
+        .step-info {
+            color: #ffffff; 
+            font-size: 0.8rem;
+        }
+        #step2 {
+            color: #8b949e;
+            margin-top: 2px;
+        }
+
+        button {
+            width: 100%;
+            background: transparent;
+            border: 1px solid #ffffff;
+            color: #ffffff;
+            padding: 10px;
+            font-size: 0.95rem;
+            cursor: pointer;
+            border-radius: 4px;
+            font-family: inherit;
+            font-weight: bold;
+            transition: all 0.2s;
+            letter-spacing: 2px;
+        }
+
+        button:hover:not(:disabled) {
+            background: rgba(255, 255, 255, 0.08);
+            box-shadow: 0 0 10px rgba(255,255,255,0.2);
+        }
+
+        button:disabled {
+            border-color: #30363d;
+            color: #484f58;
+            cursor: not-allowed;
+        }
+head { display:block; }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>CW MATRIX PARALLEL TERMINAL</h1>
+        <p>连续波无线电·8通道《风声》异步全息密信矩阵终端</p>
+    </header>
+
+    <div class="matrix-container" id="matrixContainer">
+        <canvas id="radarCanvas"></canvas>
+        <div class="modules-wrapper" id="modulesWrapper">
+            <!-- 动态生成 8 个解码物理模块 -->
+        </div>
+    </div>
+
+    <div class="control-panel">
+        <div class="result-display">
+            <div id="step1" class="step-info">📡 终端拦截服务准备就绪。密信情报已载入...</div>
+            <div id="step2" class="step-info">点击下方按钮，开始按语序截取8字进行解密。</div>
+        </div>
+        <button id="actionBtn" onclick="triggerMatrixDecoding()">📡 破译《风声》异步全息密信段</button>
+    </div>
+
+    <script>
+        // 【电影《风声》密信定制密码本】：完整包含密信中所有文字对应的独一无二4位明报电码
+        const chineseCodeBook = {
+            "2027": "二", "0000": "零", "1111": "一", "3142": "特", "1314": "使", "2222": "已",
+            "5555": "前", "3333": "往", "4444": "杭", "7777": "州", "9999": "将", "8888": "于",
+            "6666": "本", "1123": "月", "0002": "二", "2426": "十", "7112": "九", "3021": "日",
+            "0112": "夜", "5201": "十", "0012": "二", "0013": "点", "0014": "在", "0015": "凤",
+            "0016": "凰", "0017": "山", "0018": "文", "0019": "轩", "0021": "阁", "0022": "与",
+            "0023": "老", "0024": "虎", "0025": "等", "0026": "同", "0027": "志", "0028": "召",
+            "0029": "开", "0031": "群", "0032": "英", "0033": "会", "0034": "共", "0035": "商",
+            "0036": "抗", "0037": "日", "0038": "返", "0039": "汪", "0041": "之", "0042": "计"
+        };
+
+        // 为了能通过汉字反向查数字，动态建立一个反向索引表
+        const charToCodeMap = {};
+        for (let code in chineseCodeBook) {
+            charToCodeMap[chineseCodeBook[code]] = code;
+        }
+
+        // 《风声》原版密信全文
+        const secretMessage = "二零一特使已前往杭州将于本月二十九日夜十二点在凤凰山文轩阁与老虎等同志召开群英会共商抗日返汪之计";
+        // 全局语序指针：记录当前播放到了密信的第几个字
+        let messagePointer = 0;
+
+        // 纯单字垂直切片配置
+        const morseDigitVertical = {
+            '0': ['┃', '┃', '┃'], '1': ['●', '┃', '┃'], '2': ['●', '●', '┃'],
+            '3': ['●', '●', '●'], '4': ['●', '●', '●'], '5': ['●', '●', '●'],
+            '6': ['┃', '●', '●'], '7': ['┃', '┃', '●'], '8': ['┃', '┃', '┃'], '9': ['┃', '┃', '┃']
+        };
+
+        const rawCharPool = ['┃', '●', '┃', '●', '┃', '┃', '●'];
+
+        const canvas = document.getElementById('radarCanvas');
+        const ctx = canvas.getContext('2d');
+        let modules = [];
+        let bgStreams = []; 
+        const totalModules = 8;
+        let isGlobalAnimating = false;
+        
+        // 保持完美的解耦双层间距控制
+        const bgLineSpacing = 11;    
+        const mainLineSpacing = 16;  
+
+        // 绝对圆润矢量图形绘制器（已微调 speeds，进一步杜绝拉伸）
+        function drawVectorMorseElement(type, x, y, opacity, isMainStream = false) {
+            ctx.fillStyle = `rgba(255, 255, 255, ${opacity})`;
+            
+            if (type === '●') {
+                ctx.beginPath(); 
+                const r = isMainStream ? 2.0 : 2.2;
+                const yOffset = isMainStream ? 4 : 5; 
+                ctx.arc(x, y + yOffset, r, 0, Math.PI * 2); 
+                ctx.fill();
+            } else if (type === '┃') {
+                ctx.beginPath();
+                const h = isMainStream ? 7 : 8;
+                ctx.fillRect(x - 0.7, y, 1.4, h); 
+            }
+        }
+
+        function resizeCanvas() {
+            const rect = canvas.parentElement.getBoundingClientRect();
+            canvas.width = rect.width;
+            canvas.height = rect.height;
+            setTimeout(initAlignedBackgroundStreams, 60);
+        }
+
+        function initAlignedBackgroundStreams() {
+            bgStreams = [];
+            const containerRect = canvas.parentElement.getBoundingClientRect();
+            const maxVisibleChars = Math.ceil(canvas.height / bgLineSpacing) + 5;
+
+            for (let m = 0; m < totalModules; m++) {
+                for (let b = 0; b < 4; b++) {
+                    const boxDOM = document.getElementById(`module-${m}-box-${b}`);
+                    if (!boxDOM) continue;
+                    
+                    const boxRect = boxDOM.getBoundingClientRect();
+                    const boxCenterX = (boxRect.left + boxRect.width / 2) - containerRect.left;
+
+                    let speed = 0.8 + Math.random() * 1.2; 
+                    let streamLength = maxVisibleChars + 10;
+                    let chars = [];
+                    for(let j = 0; j < streamLength; j++) {
+                        chars.push(rawCharPool[Math.floor(Math.random() * rawCharPool.length)]);
+                    }
+
+                    let initialPixelOffset = Math.random() * canvas.height;
+
+                    bgStreams.push({
+                        x: boxCenterX,
+                        pixelOffset: initialPixelOffset,
+                        speed: speed,
+                        chars: chars
+                    });
+                }
+            }
+        }
+
+        window.addEventListener('resize', resizeCanvas);
+
+        class DecoderModule {
+            constructor(index) {
+                this.index = index;
+                this.domId = `module-${index}`;
+                this.isTriggered = false; 
+                this.isAllTracksFinished = false; 
+                
+                // 【已优化】：下落速度平缓降到 2.1~2.6，圆点绝不变形，轨迹极其优雅清晰
+                this.speeds = [2.2, 2.5, 2.1, 2.6]; 
+                this.subTrackY = [-20, -20, -20, -20]; 
+                this.subTracksHit = [false, false, false, false]; 
+                this.subTracksFinished = [false, false, false, false]; 
+                
+                this.transmittedCode = ""; 
+                this.originalCode = "";    
+                this.finalChar = "";       
+                
+                this.textShow = false;
+                this.textProgress = 0;
+                this.morseStrLen = 9; 
+
+                this.buildDOM();
+            }
+
+            buildDOM() {
+                const wrapper = document.getElementById('modulesWrapper');
+                const html = `
+                    <div class="decoder-module" id="${this.domId}">
+                        <div class="target-zone" id="${this.domId}-zone">
+                            <div class="number-box" id="${this.domId}-box-0"><span class="box-text" id="${this.domId}-text-0">-</span><div class="plus-one-badge" id="${this.domId}-plus-0">+1</div></div>
+                            <div class="number-box" id="${this.domId}-box-1"><span class="box-text" id="${this.domId}-text-1">-</span><div class="plus-one-badge" id="${this.domId}-plus-1">+1</div></div>
+                            <div class="number-box" id="${this.domId}-box-2"><span class="box-text" id="${this.domId}-text-2">-</span><div class="plus-one-badge" id="${this.domId}-plus-2">+1</div></div>
+                            <div class="number-box" id="${this.domId}-box-3"><span class="box-text" id="${this.domId}-text-3">-</span><div class="plus-one-badge" id="${this.domId}-plus-3">+1</div></div>
+                        </div>
+                    </div>
+                `;
+                wrapper.insertAdjacentHTML('beforeend', html);
+            }
+
+            setupSecret(original, character) {
+                this.originalCode = original;
+                this.finalChar = character;
+                this.transmittedCode = "";
+                
+                // 摩斯密码加减扰码逻辑维持不变
+                for(let i=0; i<4; i++) {
+                    let transDigit = (parseInt(original[i]) - 1 + 10) % 10;
+                    this.transmittedCode += transDigit;
+                }
+
+                this.isTriggered = false;
+                this.isAllTracksFinished = false;
+                
+                for(let i=0; i<4; i++) {
+                    this.subTrackY[i] = -20 - (i * 30); 
+                    this.subTracksHit[i] = false;
+                    this.subTracksFinished[i] = false;
+                }
+                
+                this.textShow = false;
+                this.textProgress = 0;
+
+                document.getElementById(`${this.domId}-zone`).classList.remove('clean-mode');
+                for(let i=0; i<4; i++) {
+                    const box = document.getElementById(`${this.domId}-box-${i}`);
+                    const text = document.getElementById(`${this.domId}-text-${i}`);
+                    const plus = document.getElementById(`${this.domId}-plus-${i}`);
+                    box.className = "number-box";
+                    text.className = "box-text";
+                    text.innerText = "-";
+                    plus.classList.remove('animate');
+                }
+            }
+
+            update(targetY) {
+                if (!this.isTriggered || this.isAllTracksFinished) return;
+
+                let all4Finished = true;
+
+                for (let i = 0; i < 4; i++) {
+                    if (this.subTracksFinished[i]) continue;
+                    
+                    all4Finished = false;
+                    this.subTrackY[i] += this.speeds[i]; 
+
+                    if (!this.subTracksHit[i] && this.subTrackY[i] >= targetY) {
+                        this.subTracksHit[i] = true;
+                        const box = document.getElementById(`${this.domId}-box-${i}`);
+                        const text = document.getElementById(`${this.domId}-text-${i}`);
+                        text.innerText = this.transmittedCode[i];
+                        box.classList.add('active');
+                    }
+
+                    const totalStreamHeight = this.morseStrLen * mainLineSpacing;
+                    if (this.subTracksHit[i] && (this.subTrackY[i] - totalStreamHeight) >= targetY) {
+                        this.subTracksFinished[i] = true; 
+                    }
+                }
+
+                if (all4Finished) {
+                    this.isAllTracksFinished = true;
+                    this.runLocalCalibrateChain();
+                }
+            }
+
+            draw(targetY) {
+                if (!this.isTriggered) return;
+
+                const firstBox = document.getElementById(`${this.domId}-box-0`).getBoundingClientRect();
+                const lastBox = document.getElementById(`${this.domId}-box-3`).getBoundingClientRect();
+                const containerRect = canvas.parentElement.getBoundingClientRect();
+
+                const moduleLeft = firstBox.left - containerRect.left;
+                const moduleRight = lastBox.right - containerRect.left;
+                const moduleWidth = moduleRight - moduleLeft; 
+                const moduleCenterX = moduleLeft + moduleWidth / 2;
+
+                if (!this.isAllTracksFinished) {
+                    ctx.save();
+                    ctx.beginPath();
+                    ctx.rect(moduleLeft - 8, 0, moduleWidth + 16, targetY);
+                    ctx.clip();
+
+                    for (let i = 0; i < 4; i++) {
+                        if (this.subTracksFinished[i]) continue; 
+
+                        let box = document.getElementById(`${this.domId}-box-${i}`).getBoundingClientRect();
+                        let boxCenterX = (box.left + box.width/2) - containerRect.left;
+
+                        let digit = this.transmittedCode[i];
+                        let singleVerticalArray = morseDigitVertical[digit].concat(morseDigitVertical[digit]).concat(morseDigitVertical[digit]);
+
+                        for (let j = 0; j < singleVerticalArray.length; j++) {
+                            let charY = this.subTrackY[i] - (j * mainLineSpacing);
+                            if (charY > -20 && charY < targetY + 20) {
+                                drawVectorMorseElement(singleVerticalArray[j], boxCenterX, charY, 1.0, true);
+                            }
+                        }
+                    }
+                    ctx.restore();
+                }
+
+                if (this.textShow) {
+                    if (this.textProgress < 1) {
+                        this.textProgress += 0.02; 
+                    }
+
+                    ctx.save();
+                    const t = this.textProgress;
+                    const ease = t * t * (3 - 2 * t);
+                    const textY = targetY + 20; 
+
+                    if (ease > 0.2) {
+                        ctx.shadowColor = "rgba(255, 255, 255, 0.4)";
+                        ctx.shadowBlur = (1 - ease) * 6 + 2;
+                    }
+
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'top';
+                    ctx.fillStyle = `rgba(255, 255, 255, ${ease})`;
+
+                    const moduleFontSize = Math.floor(moduleWidth);
+                    ctx.font = `300 ${moduleFontSize}px "FangSong", "STFangsong", "華文仿宋", "MingLiU", serif`;
+
+                    ctx.fillText(this.finalChar, moduleCenterX, textY, moduleWidth);
+                    ctx.restore();
+                }
+            }
+
+            runLocalCalibrateChain() {
+                let currBoxIdx = 0;
+                const self = this;
+
+                function calibrateStep() {
+                    if (currBoxIdx >= 4) {
+                        setTimeout(() => {
+                            document.getElementById(`${self.domId}-zone`).classList.add('clean-mode');
+                            for(let i=0; i<4; i++) {
+                                document.getElementById(`${self.domId}-box-${i}`).classList.add('vanished');
+                            }
+                            self.textShow = true; 
+                            checkGlobalStatus();   
+                        }, 300);
+                        return;
+                    }
+
+                    const box = document.getElementById(`${self.domId}-box-${currBoxIdx}`);
+                    const text = document.getElementById(`${self.domId}-text-${currBoxIdx}`);
+                    const plus = document.getElementById(`${self.domId}-plus-${currBoxIdx}`);
+
+                    plus.classList.add('animate');
+
+                    setTimeout(() => {
+                        text.classList.add('fade-change');
+                        setTimeout(() => {
+                            text.innerText = self.originalCode[currBoxIdx];
+                            text.classList.remove('fade-change');
+                            box.classList.add('calibrated');
+
+                            currBoxIdx++;
+                            setTimeout(calibrateStep, 150); 
+                        }, 100);
+                    }, 100);
+                }
+                setTimeout(calibrateStep, 200);
+            }
+        }
+
+        // 初始化
+        for(let i=0; i<totalModules; i++) {
+            modules.push(new DecoderModule(i));
+        }
+
+        resizeCanvas();
+
+        // Canvas 全局主渲染循环
+        function globalAnimationLoop() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            const targetY = canvas.height * 0.42; 
+
+            // 1. 绘制背景层
+            ctx.save();
+            bgStreams.forEach(stream => {
+                stream.pixelOffset += stream.speed;
+
+                if (stream.pixelOffset >= canvas.height) {
+                    stream.pixelOffset = 0;
+                }
+
+                let totalRenderSlots = Math.ceil(canvas.height / bgLineSpacing) + 2;
+
+                for (let i = -1; i < totalRenderSlots; i++) {
+                    let charY = (i * bgLineSpacing) + (stream.pixelOffset % bgLineSpacing);
+                    let charIndex = (Math.floor(stream.pixelOffset / bgLineSpacing) + i + stream.chars.length) % stream.chars.length;
+                    let targetChar = stream.chars[charIndex];
+
+                    if (charY > -10 && charY < canvas.height + 15) {
+                        drawVectorMorseElement(targetChar, stream.x, charY, 0.20, false);
+                    }
+                }
+            });
+            ctx.restore();
+
+            // 2. 叠加上层主交互流
+            modules.forEach(mod => {
+                mod.update(targetY);
+                mod.draw(targetY);
+            });
+
+            requestAnimationFrame(globalAnimationLoop);
+        }
+        requestAnimationFrame(globalAnimationLoop);
+
+        // 【核心控制函数】：顺序无缝抽取密信字符流
+        function triggerMatrixDecoding() {
+            if (isGlobalAnimating) return;
+            isGlobalAnimating = true;
+            document.getElementById('actionBtn').disabled = true;
+
+            // 1. 从当前指针位置，截取接下来连续的8个字
+            let activeSegment = "";
+            let displayChars = [];
+            let displayCodes = [];
+
+            for (let i = 0; i < totalModules; i++) {
+                // 指针到头了就自动绕回（% 运算），实现无限循环
+                let charIdx = (messagePointer + i) % secretMessage.length;
+                let targetChar = secretMessage[charIdx];
+                
+                displayChars.push(targetChar);
+                // 找出密码本里对应的数字，如果没有配置，默认分配0000安全兜底
+                displayCodes.push(charToCodeMap[targetChar] || "0000");
+                activeSegment += targetChar;
+            }
+
+            // 更新指针，供下一次点击时继续往后推进
+            messagePointer = (messagePointer + totalModules) % secretMessage.length;
+
+            document.getElementById('step1').innerText = `📡 密信切片截取成功: 「 ${activeSegment} 」`;
+            document.getElementById('step2').innerText = "多轨异步译码器运转中，圆点低速帧正圆校准。";
+            
+            // 2. 填入对应的模块中触发破译动画
+            for(let i=0; i<totalModules; i++) {
+                modules[i].setupSecret(displayCodes[i], displayChars[i]);
+            }
+
+            modules.forEach((mod, index) => {
+                setTimeout(() => {
+                    mod.isTriggered = true;
+                }, index * 100); 
+            });
+        }
+
+        function checkGlobalStatus() {
+            const allDone = modules.every(m => m.textShow === true);
+            if (allDone) {
+                isGlobalAnimating = false;
+                document.getElementById('actionBtn').disabled = false;
+                document.getElementById('step1').innerText = "✅ SEGMENT DECODED: 当前切片情报破译完毕";
+                document.getElementById('step2').innerText = "语序已牢固锁定。再次点击按钮将自动调取密信下一段落。";
+            }
+        }
+    </script>
+</body>
+</html>
