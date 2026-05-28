@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>CW 《风声》密信全息矩阵终端 v6.9</title>
+    <title>CW 全息景深固化终端 v7.2</title>
     <style>
         * {
             box-sizing: border-box;
@@ -23,7 +23,6 @@
             padding: 15px;
         }
 
-        /* 顶部标题 */
         header {
             text-align: center;
             margin-top: 2px;
@@ -40,7 +39,6 @@
             margin-top: 2px;
         }
 
-        /* 核心画布区域容器 */
         .matrix-container {
             position: relative;
             width: 100%;
@@ -52,7 +50,6 @@
             overflow: hidden;
         }
 
-        /* 全局 Canvas */
         #radarCanvas {
             position: absolute;
             top: 0;
@@ -62,7 +59,6 @@
             pointer-events: none;
         }
 
-        /* 8个解码模块的总体并排容器 */
         .modules-wrapper {
             position: absolute;
             top: 0;
@@ -75,7 +71,6 @@
             z-index: 2; 
         }
 
-        /* 单个独立解码模块的物理骨架 */
         .decoder-module {
             position: relative;
             width: 11%; 
@@ -84,7 +79,6 @@
             flex-direction: column;
         }
 
-        /* 单个模块内部的数字接收目标区 */
         .target-zone {
             position: absolute;
             top: 42%; 
@@ -107,7 +101,6 @@
             background: transparent;
         }
 
-        /* 极度微缩的单数字盒子 */
         .number-box {
             position: relative;
             flex: 1;
@@ -121,7 +114,6 @@
             transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
         }
 
-        /* 微缩盒子内数字文本 */
         .box-text {
             font-size: 0.55rem; 
             font-weight: bold;
@@ -151,7 +143,6 @@
             color: #ffffff !important;
         }
 
-        /* 右上角超微型“+1”浮空标签 */
         .plus-one-badge {
             position: absolute;
             top: -9px;
@@ -176,7 +167,6 @@
             100% { opacity: 0; transform: translate(-50%, -10px) scale(0.7); }
         }
 
-        /* 底部互动解密面板 */
         .control-panel {
             width: 100%;
             max-width: 620px;
@@ -246,8 +236,7 @@ head { display:block; }
     <div class="matrix-container" id="matrixContainer">
         <canvas id="radarCanvas"></canvas>
         <div class="modules-wrapper" id="modulesWrapper">
-            <!-- 动态生成 8 个解码物理模块 -->
-        </div>
+            </div>
     </div>
 
     <div class="control-panel">
@@ -259,7 +248,6 @@ head { display:block; }
     </div>
 
     <script>
-        // 【电影《风声》密信定制密码本】：完整包含密信中所有文字对应的独一无二4位明报电码
         const chineseCodeBook = {
             "2027": "二", "0000": "零", "1111": "一", "3142": "特", "1314": "使", "2222": "已",
             "5555": "前", "3333": "往", "4444": "杭", "7777": "州", "9999": "将", "8888": "于",
@@ -271,18 +259,14 @@ head { display:block; }
             "0036": "抗", "0037": "日", "0038": "返", "0039": "汪", "0041": "之", "0042": "计"
         };
 
-        // 为了能通过汉字反向查数字，动态建立一个反向索引表
         const charToCodeMap = {};
         for (let code in chineseCodeBook) {
             charToCodeMap[chineseCodeBook[code]] = code;
         }
 
-        // 《风声》原版密信全文
         const secretMessage = "二零一特使已前往杭州将于本月二十九日夜十二点在凤凰山文轩阁与老虎等同志召开群英会共商抗日返汪之计";
-        // 全局语序指针：记录当前播放到了密信的第几个字
         let messagePointer = 0;
 
-        // 纯单字垂直切片配置
         const morseDigitVertical = {
             '0': ['┃', '┃', '┃'], '1': ['●', '┃', '┃'], '2': ['●', '●', '┃'],
             '3': ['●', '●', '●'], '4': ['●', '●', '●'], '5': ['●', '●', '●'],
@@ -295,35 +279,46 @@ head { display:block; }
         const ctx = canvas.getContext('2d');
         let modules = [];
         let bgStreams = []; 
+        
+        let diagonalBackgrounds = []; 
+        let diagonalForegrounds = []; 
+        
         const totalModules = 8;
         let isGlobalAnimating = false;
         
-        // 保持完美的解耦双层间距控制
         const bgLineSpacing = 11;    
         const mainLineSpacing = 16;  
+        const diagLineSpacing = 12; 
 
-        // 绝对圆润矢量图形绘制器（已微调 speeds，进一步杜绝拉伸）
-        function drawVectorMorseElement(type, x, y, opacity, isMainStream = false) {
+        // 【增强版核心绘制逻辑】：支持动态传入 lineWidth、dotRadius
+        function drawVectorMorseElement(type, x, y, opacity, isMainStream = false, angle = 0, lineWidth = 1.4, dotRadius = 2.2) {
+            ctx.save();
             ctx.fillStyle = `rgba(255, 255, 255, ${opacity})`;
+            ctx.translate(x, y);
+            if (angle !== 0) ctx.rotate(angle); 
             
             if (type === '●') {
                 ctx.beginPath(); 
-                const r = isMainStream ? 2.0 : 2.2;
-                const yOffset = isMainStream ? 4 : 5; 
-                ctx.arc(x, y + yOffset, r, 0, Math.PI * 2); 
+                const r = isMainStream ? 2.0 : dotRadius;
+                ctx.arc(0, isMainStream ? 4 : 5, r, 0, Math.PI * 2); 
                 ctx.fill();
             } else if (type === '┃') {
                 ctx.beginPath();
                 const h = isMainStream ? 7 : 8;
-                ctx.fillRect(x - 0.7, y, 1.4, h); 
+                // 依据分配到的轨道粗细动态调整绘制宽度
+                ctx.fillRect(-lineWidth / 2, 0, lineWidth, h); 
             }
+            ctx.restore();
         }
 
         function resizeCanvas() {
             const rect = canvas.parentElement.getBoundingClientRect();
             canvas.width = rect.width;
             canvas.height = rect.height;
-            setTimeout(initAlignedBackgroundStreams, 60);
+            setTimeout(() => {
+                initAlignedBackgroundStreams();
+                initFixedDiagonalStreams(); 
+            }, 60);
         }
 
         function initAlignedBackgroundStreams() {
@@ -358,6 +353,103 @@ head { display:block; }
             }
         }
 
+        function getRandomEdgePoint() {
+            const w = canvas.width || 600;
+            const h = canvas.height || 400;
+            const edge = Math.floor(Math.random() * 4); 
+            if (edge === 0) return { x: Math.random() * w, y: -40 };
+            if (edge === 1) return { x: w + 40, y: Math.random() * h };
+            if (edge === 2) return { x: Math.random() * w, y: h + 40 };
+            return { x: -40, y: Math.random() * h };
+        }
+
+        // 【优化2】：生成具有独特“粗细特征基因”的固定斜线
+        function createFixedDiagonalStream() {
+            let p1 = getRandomEdgePoint();
+            let p2 = getRandomEdgePoint();
+            
+            while (Math.abs(p1.x - p2.x) < 80 && Math.abs(p1.y - p2.y) < 80) {
+                p2 = getRandomEdgePoint();
+            }
+
+            const distance = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+            const angle = Math.atan2(p2.y - p1.y, p2.x - p1.x) - Math.PI / 2;
+
+            let streamLength = Math.ceil(distance / diagLineSpacing) + 20;
+            let chars = [];
+            for (let i = 0; i < streamLength; i++) {
+                chars.push(rawCharPool[Math.floor(Math.random() * rawCharPool.length)]);
+            }
+
+            const randomOpacity = 0.1 + Math.random() * 0.9;
+
+            // 【新配置】：随机抽取该线条粗细基因（0.5~2.2倍缩放）
+            const thicknessScale = 0.5 + Math.random() * 1.7; 
+            const lineWidth = 1.4 * thicknessScale;
+            const dotRadius = 2.2 * thicknessScale;
+
+            return {
+                p1: p1,
+                p2: p2,
+                angle: angle,
+                distance: distance,
+                pixelOffset: Math.random() * distance, 
+                speed: 0.4 + Math.random() * 0.6,      
+                opacity: randomOpacity,
+                lineWidth: lineWidth,
+                dotRadius: dotRadius,
+                chars: chars
+            };
+        }
+
+        function initFixedDiagonalStreams() {
+            if (diagonalBackgrounds.length > 0) return;
+
+            diagonalBackgrounds = [];
+            diagonalForegrounds = [];
+
+            // 【优化1】：大幅增加斜线数量，底层扩容到 8 根，顶层扩容到 6 根
+            const bgCount = 8;
+            const fgCount = 6;
+
+            for (let i = 0; i < bgCount; i++) {
+                diagonalBackgrounds.push(createFixedDiagonalStream());
+            }
+            for (let i = 0; i < fgCount; i++) {
+                diagonalForegrounds.push(createFixedDiagonalStream());
+            }
+        }
+
+        function drawDiagonalLayer(streamsList) {
+            streamsList.forEach(stream => {
+                stream.pixelOffset += stream.speed;
+
+                if (stream.pixelOffset >= stream.distance) {
+                    stream.pixelOffset = stream.pixelOffset % stream.distance;
+                }
+
+                let totalSlots = Math.ceil(stream.distance / diagLineSpacing) + 2;
+                for (let i = -1; i < totalSlots; i++) {
+                    let currentDist = (i * diagLineSpacing) + (stream.pixelOffset % diagLineSpacing);
+                    
+                    let ratio = currentDist / stream.distance;
+                    let charX = stream.p1.x + (stream.p2.x - stream.p1.x) * ratio;
+                    let charY = stream.p1.y + (stream.p2.y - stream.p1.y) * ratio;
+
+                    let charIndex = (Math.floor(stream.pixelOffset / diagLineSpacing) + i + stream.chars.length) % stream.chars.length;
+                    let targetChar = stream.chars[charIndex];
+
+                    if (charX >= -40 && charX <= canvas.width + 40 && charY >= -40 && charY <= canvas.height + 40) {
+                        // 传入自身携带的粗细参数绘制
+                        drawVectorMorseElement(
+                            targetChar, charX, charY, stream.opacity, false, 
+                            stream.angle, stream.lineWidth, stream.dotRadius
+                        );
+                    }
+                }
+            });
+        }
+
         window.addEventListener('resize', resizeCanvas);
 
         class DecoderModule {
@@ -367,7 +459,6 @@ head { display:block; }
                 this.isTriggered = false; 
                 this.isAllTracksFinished = false; 
                 
-                // 【已优化】：下落速度平缓降到 2.1~2.6，圆点绝不变形，轨迹极其优雅清晰
                 this.speeds = [2.2, 2.5, 2.1, 2.6]; 
                 this.subTrackY = [-20, -20, -20, -20]; 
                 this.subTracksHit = [false, false, false, false]; 
@@ -404,7 +495,6 @@ head { display:block; }
                 this.finalChar = character;
                 this.transmittedCode = "";
                 
-                // 摩斯密码加减扰码逻辑维持不变
                 for(let i=0; i<4; i++) {
                     let transDigit = (parseInt(original[i]) - 1 + 10) % 10;
                     this.transmittedCode += transDigit;
@@ -495,7 +585,7 @@ head { display:block; }
                         for (let j = 0; j < singleVerticalArray.length; j++) {
                             let charY = this.subTrackY[i] - (j * mainLineSpacing);
                             if (charY > -20 && charY < targetY + 20) {
-                                drawVectorMorseElement(singleVerticalArray[j], boxCenterX, charY, 1.0, true);
+                                drawVectorMorseElement(singleVerticalArray[j], boxCenterX, charY, 1.0, true, 0);
                             }
                         }
                     }
@@ -575,73 +665,72 @@ head { display:block; }
 
         resizeCanvas();
 
-        // Canvas 全局主渲染循环
         function globalAnimationLoop() {
             ctx.clearRect(0, 0, canvas.width, canvas.height);
             const targetY = canvas.height * 0.42; 
 
-            // 1. 绘制背景层
+            // LAYER 1: 底部一维垂直背景流 (20% 透明)
             ctx.save();
             bgStreams.forEach(stream => {
                 stream.pixelOffset += stream.speed;
-
-                if (stream.pixelOffset >= canvas.height) {
-                    stream.pixelOffset = 0;
-                }
+                if (stream.pixelOffset >= canvas.height) stream.pixelOffset = 0;
 
                 let totalRenderSlots = Math.ceil(canvas.height / bgLineSpacing) + 2;
-
                 for (let i = -1; i < totalRenderSlots; i++) {
                     let charY = (i * bgLineSpacing) + (stream.pixelOffset % bgLineSpacing);
                     let charIndex = (Math.floor(stream.pixelOffset / bgLineSpacing) + i + stream.chars.length) % stream.chars.length;
                     let targetChar = stream.chars[charIndex];
 
                     if (charY > -10 && charY < canvas.height + 15) {
-                        drawVectorMorseElement(targetChar, stream.x, charY, 0.20, false);
+                        drawVectorMorseElement(targetChar, stream.x, charY, 0.20, false, 0);
                     }
                 }
             });
             ctx.restore();
 
-            // 2. 叠加上层主交互流
+            // LAYER 2: 密集底层固定对角斜线层 (多维粗细变幻)
+            ctx.save();
+            drawDiagonalLayer(diagonalBackgrounds);
+            ctx.restore();
+
+            // LAYER 3: 中间交互解码层 (数字、卡槽、最终中文字符)
             modules.forEach(mod => {
                 mod.update(targetY);
                 mod.draw(targetY);
             });
 
+            // LAYER 4: 密集的最高顶层跨壁覆盖斜线层 (多维粗细变幻)
+            ctx.save();
+            drawDiagonalLayer(diagonalForegrounds);
+            ctx.restore();
+
             requestAnimationFrame(globalAnimationLoop);
         }
         requestAnimationFrame(globalAnimationLoop);
 
-        // 【核心控制函数】：顺序无缝抽取密信字符流
         function triggerMatrixDecoding() {
             if (isGlobalAnimating) return;
             isGlobalAnimating = true;
             document.getElementById('actionBtn').disabled = true;
 
-            // 1. 从当前指针位置，截取接下来连续的8个字
             let activeSegment = "";
             let displayChars = [];
             let displayCodes = [];
 
             for (let i = 0; i < totalModules; i++) {
-                // 指针到头了就自动绕回（% 运算），实现无限循环
                 let charIdx = (messagePointer + i) % secretMessage.length;
                 let targetChar = secretMessage[charIdx];
                 
                 displayChars.push(targetChar);
-                // 找出密码本里对应的数字，如果没有配置，默认分配0000安全兜底
                 displayCodes.push(charToCodeMap[targetChar] || "0000");
                 activeSegment += targetChar;
             }
 
-            // 更新指针，供下一次点击时继续往后推进
             messagePointer = (messagePointer + totalModules) % secretMessage.length;
 
             document.getElementById('step1').innerText = `📡 密信切片截取成功: 「 ${activeSegment} 」`;
-            document.getElementById('step2').innerText = "多轨异步译码器运转中，圆点低速帧正圆校准。";
+            document.getElementById('step2').innerText = "多轨全息多维粗细景深网络已全盘锁紧。";
             
-            // 2. 填入对应的模块中触发破译动画
             for(let i=0; i<totalModules; i++) {
                 modules[i].setupSecret(displayCodes[i], displayChars[i]);
             }
